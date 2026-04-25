@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>作图工具</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">AI</div>
+          <div>
+            <div class="brand-title">作图工具</div>
+            <div class="brand-subtitle" id="endpointText">未配置请求地址</div>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button class="ghost-button hidden" id="copyDebugButton" type="button">
+            复制调试信息
+          </button>
+          <button class="ghost-button hidden" id="downloadButton" type="button">
+            下载
+          </button>
+          <button class="ghost-button" id="settingsButton" type="button">
+            连接
+          </button>
+        </div>
+      </header>
+
+      <aside class="settings-panel" id="settingsPanel" aria-label="连接设置">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">连接设置</div>
+            <div class="panel-note">API Key 只保存在当前浏览器会话</div>
+          </div>
+          <button class="icon-button" id="closeSettingsButton" type="button">
+            ×
+          </button>
+        </div>
+
+        <label class="field">
+          <span>Base URL</span>
+          <input
+            id="baseUrlInput"
+            autocomplete="off"
+            placeholder="https://api.sisyphusx.com/v1"
+            spellcheck="false"
+          />
+        </label>
+
+        <label class="field">
+          <span>API Key</span>
+          <div class="key-row">
+            <input
+              id="apiKeyInput"
+              autocomplete="off"
+              placeholder="sk-..."
+              spellcheck="false"
+              type="password"
+            />
+            <button class="small-button" id="clearKeyButton" type="button">
+              清除
+            </button>
+          </div>
+        </label>
+
+        <div class="endpoint-card">
+          <span>请求地址</span>
+          <code id="endpointPreview">-</code>
+        </div>
+      </aside>
+
+      <main class="workspace">
+        <div class="error-banner hidden" id="errorBanner"></div>
+
+        <section class="canvas" id="canvas">
+          <div class="empty-state" id="emptyState">
+            <div class="empty-icon">▧</div>
+            <div class="empty-title">暂无图片</div>
+          </div>
+
+          <div class="loading-state hidden" id="loadingState">
+            <div class="loader"></div>
+            <div class="loading-title">正在生成图片</div>
+            <div class="loading-subtitle" id="loadingStatus">等待流式响应</div>
+          </div>
+
+          <div class="image-stage hidden" id="imageStage">
+            <img id="resultImage" alt="生成图片" />
+          </div>
+        </section>
+      </main>
+
+      <section class="composer">
+        <div class="control-row">
+          <label class="compact-field model-field">
+            <span>模型</span>
+            <input
+              id="modelInput"
+              autocomplete="off"
+              placeholder="gpt-5.4"
+              spellcheck="false"
+            />
+          </label>
+
+          <label class="compact-field">
+            <span>尺寸</span>
+            <select id="sizeSelect">
+              <option value="auto">自动</option>
+              <option value="1024x1024">1024x1024</option>
+              <option value="1024x1536">1024x1536</option>
+              <option value="1536x1024">1536x1024</option>
+            </select>
+          </label>
+
+          <label class="compact-field">
+            <span>质量</span>
+            <select id="qualitySelect">
+              <option value="auto">自动</option>
+              <option value="low">低</option>
+              <option value="medium">中</option>
+              <option value="high">高</option>
+            </select>
+          </label>
+
+          <div class="preset-row" aria-label="模型快捷选择">
+            <button class="preset-button" data-model="gpt-5.4" type="button">
+              gpt-5.4
+            </button>
+            <button class="preset-button" data-model="gpt-5.5" type="button">
+              gpt-5.5
+            </button>
+            <button class="preset-button" data-model="gpt-5.3-codex" type="button">
+              gpt-5.3-codex
+            </button>
+          </div>
+        </div>
+
+        <div class="prompt-row">
+          <textarea
+            id="promptInput"
+            placeholder="例如：狮子追击斑马，真实摄影风格，动态构图，高细节"
+            rows="2"
+          ></textarea>
+          <button class="generate-button" id="generateButton" type="button">
+            生成
+          </button>
+          <button class="cancel-button hidden" id="cancelButton" type="button">
+            取消
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

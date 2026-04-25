@@ -1,0 +1,19 @@
+# Local/editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# Environment files
+.env
+.env.*
+
+# Optional package manager folders if the static tool later grows a build step
+node_modules/
+dist/
+build/
