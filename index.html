@@ -135,10 +135,32 @@
           </div>
         </div>
 
+        <div class="reference-strip hidden" id="referenceStrip">
+          <div class="reference-card">
+            <img id="referenceImage" alt="参考图片" />
+            <div class="reference-meta">
+              <strong id="referenceName">参考图片</strong>
+              <span id="referenceInfo">已添加</span>
+            </div>
+            <button class="icon-button" id="removeReferenceButton" type="button">
+              ×
+            </button>
+          </div>
+        </div>
+
         <div class="prompt-row">
+          <input
+            accept="image/png,image/jpeg,image/webp"
+            class="hidden"
+            id="referenceFileInput"
+            type="file"
+          />
+          <button class="attach-button" id="attachButton" type="button">
+            +
+          </button>
           <textarea
             id="promptInput"
-            placeholder="例如：狮子追击斑马，真实摄影风格，动态构图，高细节"
+            placeholder="例如：参考这张图，改成真实摄影风格，保留主体姿态和构图"
             rows="2"
           ></textarea>
           <button class="generate-button" id="generateButton" type="button">
@@ -174,44 +196,52 @@
             </button>
           </div>
 
-          <div class="size-panel" data-size-panel="ratio">
-            <div class="section-label">基准分辨率</div>
-            <div class="chip-grid three">
-              <button class="size-chip" data-resolution="1024" type="button">
-                1K
-              </button>
-              <button class="size-chip" data-resolution="2048" type="button">
-                2K
-              </button>
-              <button class="size-chip" data-resolution="3840" type="button">
-                4K
-              </button>
+          <div class="size-body">
+            <div class="size-panel" data-size-panel="auto">
+              <div class="auto-size-state">
+                <span>将由模型和渠道自动选择输出尺寸</span>
+              </div>
             </div>
 
-            <div class="section-label">图像比例</div>
-            <div class="chip-grid ratio-grid">
-              <button class="size-chip" data-ratio="1:1" type="button">1:1</button>
-              <button class="size-chip" data-ratio="3:2" type="button">3:2</button>
-              <button class="size-chip" data-ratio="2:3" type="button">2:3</button>
-              <button class="size-chip" data-ratio="16:9" type="button">16:9</button>
-              <button class="size-chip" data-ratio="9:16" type="button">9:16</button>
-              <button class="size-chip" data-ratio="4:3" type="button">4:3</button>
-              <button class="size-chip" data-ratio="3:4" type="button">3:4</button>
-              <button class="size-chip" data-ratio="21:9" type="button">21:9</button>
-            </div>
-          </div>
+            <div class="size-panel hidden" data-size-panel="ratio">
+              <div class="section-label">基准分辨率</div>
+              <div class="chip-grid three">
+                <button class="size-chip" data-resolution="1024" type="button">
+                  1K
+                </button>
+                <button class="size-chip" data-resolution="2048" type="button">
+                  2K
+                </button>
+                <button class="size-chip" data-resolution="3840" type="button">
+                  4K
+                </button>
+              </div>
 
-          <div class="size-panel hidden" data-size-panel="custom">
-            <div class="section-label">自定义宽高</div>
-            <div class="custom-size-grid">
-              <label>
-                <span>宽度</span>
-                <input id="customWidthInput" inputmode="numeric" min="256" step="64" type="number" />
-              </label>
-              <label>
-                <span>高度</span>
-                <input id="customHeightInput" inputmode="numeric" min="256" step="64" type="number" />
-              </label>
+              <div class="section-label">图像比例</div>
+              <div class="chip-grid ratio-grid">
+                <button class="size-chip" data-ratio="1:1" type="button">1:1</button>
+                <button class="size-chip" data-ratio="3:2" type="button">3:2</button>
+                <button class="size-chip" data-ratio="2:3" type="button">2:3</button>
+                <button class="size-chip" data-ratio="16:9" type="button">16:9</button>
+                <button class="size-chip" data-ratio="9:16" type="button">9:16</button>
+                <button class="size-chip" data-ratio="4:3" type="button">4:3</button>
+                <button class="size-chip" data-ratio="3:4" type="button">3:4</button>
+                <button class="size-chip" data-ratio="21:9" type="button">21:9</button>
+              </div>
+            </div>
+
+            <div class="size-panel hidden" data-size-panel="custom">
+              <div class="section-label">自定义宽高</div>
+              <div class="custom-size-grid">
+                <label>
+                  <span>宽度</span>
+                  <input id="customWidthInput" inputmode="numeric" min="256" step="64" type="number" />
+                </label>
+                <label>
+                  <span>高度</span>
+                  <input id="customHeightInput" inputmode="numeric" min="256" step="64" type="number" />
+                </label>
+              </div>
             </div>
           </div>
 

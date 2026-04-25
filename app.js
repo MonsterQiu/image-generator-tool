@@ -17,6 +17,7 @@ const defaultConfig = {
 
 const MIN_CUSTOM_SIZE = 256;
 const MAX_CUSTOM_SIZE = 4096;
+const MAX_REFERENCE_BYTES = 8 * 1024 * 1024;
 
 const statusLabels = {
   'response.created': '已创建任务',
@@ -56,6 +57,13 @@ const els = {
   customWidthInput: document.getElementById('customWidthInput'),
   customHeightInput: document.getElementById('customHeightInput'),
   qualitySelect: document.getElementById('qualitySelect'),
+  attachButton: document.getElementById('attachButton'),
+  referenceFileInput: document.getElementById('referenceFileInput'),
+  referenceStrip: document.getElementById('referenceStrip'),
+  referenceImage: document.getElementById('referenceImage'),
+  referenceName: document.getElementById('referenceName'),
+  referenceInfo: document.getElementById('referenceInfo'),
+  removeReferenceButton: document.getElementById('removeReferenceButton'),
   promptInput: document.getElementById('promptInput'),
   generateButton: document.getElementById('generateButton'),
   cancelButton: document.getElementById('cancelButton'),
@@ -199,6 +207,20 @@ const parseDimensions = (size) => {
   };
 };
 
+const formatBytes = (bytes) => {
+  if (!bytes) return '0 B';
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const readFileAsDataUrl = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('图片读取失败'));
+    reader.readAsDataURL(file);
+  });
+
 let config = {
   ...defaultConfig,
   ...safeJsonParse(localStorage.getItem(STORAGE_KEY), {}),
@@ -208,6 +230,7 @@ let abortController = null;
 let elapsedTimer = null;
 let elapsedSeconds = 0;
 let currentImage = null;
+let referenceImage = null;
 let sizeDraft = {
   mode: config.sizeMode || (config.size === 'auto' ? 'auto' : 'ratio'),
   resolution: config.resolution || '1024',
@@ -279,6 +302,25 @@ const setImage = (image) => {
     setStatus('已收到图片');
   }
   els.downloadButton.classList.toggle('hidden', !currentImage);
+};
+
+const setReferenceImage = (image) => {
+  referenceImage = image;
+  els.referenceStrip.classList.toggle('hidden', !referenceImage);
+
+  if (!referenceImage) {
+    els.referenceImage.removeAttribute('src');
+    els.referenceName.textContent = '参考图片';
+    els.referenceInfo.textContent = '已添加';
+    els.referenceFileInput.value = '';
+    return;
+  }
+
+  els.referenceImage.src = referenceImage.src;
+  els.referenceName.textContent = referenceImage.name;
+  els.referenceInfo.textContent = `${referenceImage.type || 'image'} · ${formatBytes(
+    referenceImage.size,
+  )}`;
 };
 
 const updateEndpointLabels = () => {
@@ -398,17 +440,26 @@ const buildPayload = () => {
     imageTool.quality = config.quality;
   }
 
+  const content = [
+    {
+      type: 'input_text',
+      text: config.prompt.trim(),
+    },
+  ];
+
+  if (referenceImage?.src) {
+    content.push({
+      type: 'input_image',
+      image_url: referenceImage.src,
+    });
+  }
+
   return {
     model: config.model.trim(),
     input: [
       {
         role: 'user',
-        content: [
-          {
-            type: 'input_text',
-            text: config.prompt.trim(),
-          },
-        ],
+        content,
       },
     ],
     tools: [imageTool],
@@ -423,6 +474,34 @@ const validate = () => {
   if (!config.model.trim()) return '请填写模型名';
   if (!config.prompt.trim()) return '请填写提示词';
   return '';
+};
+
+const handleReferenceFile = async (file) => {
+  if (!file) return;
+
+  if (!file.type.startsWith('image/')) {
+    setError('请选择图片文件');
+    return;
+  }
+
+  if (file.size > MAX_REFERENCE_BYTES) {
+    setError('参考图片不能超过 8 MB');
+    return;
+  }
+
+  try {
+    const src = await readFileAsDataUrl(file);
+    setError('');
+    setReferenceImage({
+      src,
+      name: file.name || '参考图片',
+      size: file.size,
+      type: file.type,
+    });
+    setStatus('已添加参考图');
+  } catch (err) {
+    setError(err?.message || '图片读取失败');
+  }
 };
 
 const readResponsesStream = async (response, { onImages, onStatus }) => {
@@ -668,6 +747,19 @@ els.modelInput.addEventListener('input', (event) => {
 
 els.qualitySelect.addEventListener('change', (event) => {
   updateConfig('quality', event.target.value);
+});
+
+els.attachButton.addEventListener('click', () => {
+  els.referenceFileInput.click();
+});
+
+els.referenceFileInput.addEventListener('change', (event) => {
+  handleReferenceFile(event.target.files?.[0]);
+});
+
+els.removeReferenceButton.addEventListener('click', () => {
+  setReferenceImage(null);
+  setStatus('已移除参考图');
 });
 
 els.promptInput.addEventListener('input', (event) => {

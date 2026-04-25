@@ -543,9 +543,78 @@ textarea:focus {
 
 .prompt-row {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: auto 1fr auto auto;
   gap: 10px;
   align-items: end;
+}
+
+.attach-button {
+  width: 42px;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.075);
+  color: rgba(244, 246, 248, 0.86);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1;
+  transition:
+    border-color 0.16s ease,
+    background 0.16s ease,
+    transform 0.16s ease;
+}
+
+.attach-button:hover {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.attach-button:active {
+  transform: scale(0.985);
+}
+
+.reference-strip {
+  display: flex;
+  min-width: 0;
+}
+
+.reference-card {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  width: min(360px, 100%);
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 7px;
+}
+
+.reference-card img {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.reference-meta {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.reference-meta strong {
+  overflow: hidden;
+  color: rgba(244, 246, 248, 0.88);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reference-meta span {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .generate-button,
@@ -589,7 +658,10 @@ textarea:focus {
 }
 
 .size-dialog {
+  display: flex;
+  flex-direction: column;
   width: min(448px, 100%);
+  height: min(582px, calc(100vh - 28px));
   border: 1px solid var(--line-strong);
   border-radius: 24px;
   background: rgba(29, 29, 33, 0.92);
@@ -652,6 +724,29 @@ textarea:focus {
   margin: 20px 0 9px;
   color: var(--muted);
   font-size: 12px;
+}
+
+.size-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.auto-size-state {
+  display: flex;
+  min-height: 100%;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.auto-size-state span {
+  max-width: 260px;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .chip-grid {
@@ -803,6 +898,10 @@ textarea:focus {
 
   .prompt-row {
     grid-template-columns: 1fr;
+  }
+
+  .attach-button {
+    width: 100%;
   }
 
   .generate-button,
