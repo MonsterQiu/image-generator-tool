@@ -18,9 +18,10 @@
         </div>
 
         <div class="top-actions">
-          <button class="ghost-button hidden" id="copyDebugButton" type="button">
-            复制调试信息
-          </button>
+          <div class="status-pill" id="statusPill">
+            <span class="status-dot"></span>
+            <span id="statusText">就绪</span>
+          </div>
           <button class="ghost-button hidden" id="downloadButton" type="button">
             下载
           </button>
@@ -106,15 +107,10 @@
             />
           </label>
 
-          <label class="compact-field">
+          <button class="compact-field compact-trigger" id="sizeButton" type="button">
             <span>尺寸</span>
-            <select id="sizeSelect">
-              <option value="auto">自动</option>
-              <option value="1024x1024">1024x1024</option>
-              <option value="1024x1536">1024x1536</option>
-              <option value="1536x1024">1536x1024</option>
-            </select>
-          </label>
+            <strong id="sizeButtonText">1024x1024</strong>
+          </button>
 
           <label class="compact-field">
             <span>质量</span>
@@ -153,6 +149,87 @@
           </button>
         </div>
       </section>
+
+      <div class="modal-backdrop hidden" id="sizeModal" role="dialog" aria-modal="true">
+        <section class="size-dialog" aria-label="设置图像尺寸">
+          <div class="dialog-header">
+            <div>
+              <h2>设置图像尺寸</h2>
+              <p>当前：<span id="currentSizeText">1024x1024</span></p>
+            </div>
+            <button class="icon-button" id="closeSizeButton" type="button">
+              ×
+            </button>
+          </div>
+
+          <div class="segmented-control" role="tablist" aria-label="尺寸模式">
+            <button class="segment active" data-size-mode="auto" type="button">
+              自动
+            </button>
+            <button class="segment" data-size-mode="ratio" type="button">
+              按比例
+            </button>
+            <button class="segment" data-size-mode="custom" type="button">
+              自定义宽高
+            </button>
+          </div>
+
+          <div class="size-panel" data-size-panel="ratio">
+            <div class="section-label">基准分辨率</div>
+            <div class="chip-grid three">
+              <button class="size-chip" data-resolution="1024" type="button">
+                1K
+              </button>
+              <button class="size-chip" data-resolution="2048" type="button">
+                2K
+              </button>
+              <button class="size-chip" data-resolution="3840" type="button">
+                4K
+              </button>
+            </div>
+
+            <div class="section-label">图像比例</div>
+            <div class="chip-grid ratio-grid">
+              <button class="size-chip" data-ratio="1:1" type="button">1:1</button>
+              <button class="size-chip" data-ratio="3:2" type="button">3:2</button>
+              <button class="size-chip" data-ratio="2:3" type="button">2:3</button>
+              <button class="size-chip" data-ratio="16:9" type="button">16:9</button>
+              <button class="size-chip" data-ratio="9:16" type="button">9:16</button>
+              <button class="size-chip" data-ratio="4:3" type="button">4:3</button>
+              <button class="size-chip" data-ratio="3:4" type="button">3:4</button>
+              <button class="size-chip" data-ratio="21:9" type="button">21:9</button>
+            </div>
+          </div>
+
+          <div class="size-panel hidden" data-size-panel="custom">
+            <div class="section-label">自定义宽高</div>
+            <div class="custom-size-grid">
+              <label>
+                <span>宽度</span>
+                <input id="customWidthInput" inputmode="numeric" min="256" step="64" type="number" />
+              </label>
+              <label>
+                <span>高度</span>
+                <input id="customHeightInput" inputmode="numeric" min="256" step="64" type="number" />
+              </label>
+            </div>
+          </div>
+
+          <div class="size-result-card">
+            <span>将使用</span>
+            <strong id="draftSizeText">1024x1024</strong>
+          </div>
+
+          <div class="dialog-actions">
+            <button class="secondary-action" id="cancelSizeButton" type="button">
+              取消
+            </button>
+            <button class="primary-action" id="applySizeButton" type="button">
+              确定
+            </button>
+          </div>
+        </section>
+      </div>
     </div>
 
     <script src="./app.js"></script>

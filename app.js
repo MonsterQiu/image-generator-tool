@@ -6,8 +6,31 @@ const defaultConfig = {
   baseUrl: 'https://api.sisyphusx.com/v1',
   model: 'gpt-5.4',
   size: '1024x1024',
+  sizeMode: 'ratio',
+  resolution: '1024',
+  ratio: '1:1',
+  customWidth: '1024',
+  customHeight: '1024',
   quality: 'auto',
   prompt: '',
+};
+
+const MIN_CUSTOM_SIZE = 256;
+const MAX_CUSTOM_SIZE = 4096;
+
+const statusLabels = {
+  'response.created': '已创建任务',
+  'response.in_progress': '生成中',
+  'response.output_item.added': '准备图片',
+  'response.output_item.done': '图片完成',
+  'response.completed': '生成完成',
+  'response.failed': '生成失败',
+  '收到图片预览': '收到预览',
+  '收到图片结果': '收到图片',
+  '收到完整结果': '生成完成',
+  '已连接流式响应': '已连接',
+  '等待完整响应': '等待响应',
+  '等待网关响应': '等待网关',
 };
 
 const els = {
@@ -20,12 +43,22 @@ const els = {
   apiKeyInput: document.getElementById('apiKeyInput'),
   clearKeyButton: document.getElementById('clearKeyButton'),
   modelInput: document.getElementById('modelInput'),
-  sizeSelect: document.getElementById('sizeSelect'),
+  statusPill: document.getElementById('statusPill'),
+  statusText: document.getElementById('statusText'),
+  sizeButton: document.getElementById('sizeButton'),
+  sizeButtonText: document.getElementById('sizeButtonText'),
+  sizeModal: document.getElementById('sizeModal'),
+  closeSizeButton: document.getElementById('closeSizeButton'),
+  cancelSizeButton: document.getElementById('cancelSizeButton'),
+  applySizeButton: document.getElementById('applySizeButton'),
+  currentSizeText: document.getElementById('currentSizeText'),
+  draftSizeText: document.getElementById('draftSizeText'),
+  customWidthInput: document.getElementById('customWidthInput'),
+  customHeightInput: document.getElementById('customHeightInput'),
   qualitySelect: document.getElementById('qualitySelect'),
   promptInput: document.getElementById('promptInput'),
   generateButton: document.getElementById('generateButton'),
   cancelButton: document.getElementById('cancelButton'),
-  copyDebugButton: document.getElementById('copyDebugButton'),
   downloadButton: document.getElementById('downloadButton'),
   errorBanner: document.getElementById('errorBanner'),
   emptyState: document.getElementById('emptyState'),
@@ -34,6 +67,10 @@ const els = {
   imageStage: document.getElementById('imageStage'),
   resultImage: document.getElementById('resultImage'),
   presetButtons: Array.from(document.querySelectorAll('.preset-button')),
+  sizeModeButtons: Array.from(document.querySelectorAll('[data-size-mode]')),
+  sizePanels: Array.from(document.querySelectorAll('[data-size-panel]')),
+  resolutionButtons: Array.from(document.querySelectorAll('[data-resolution]')),
+  ratioButtons: Array.from(document.querySelectorAll('[data-ratio]')),
 };
 
 const safeJsonParse = (value, fallback) => {
@@ -126,6 +163,42 @@ const formatElapsed = (seconds) => {
   return `${minutes}m ${String(restSeconds).padStart(2, '0')}s`;
 };
 
+const formatSizeLabel = (size) => (size === 'auto' ? '自动' : size);
+
+const formatStatusLabel = (status) => statusLabels[status] || status;
+
+const clampSize = (value) => {
+  const nextValue = Number.parseInt(value, 10);
+  if (!Number.isFinite(nextValue)) return 1024;
+  return Math.min(MAX_CUSTOM_SIZE, Math.max(MIN_CUSTOM_SIZE, nextValue));
+};
+
+const parseRatio = (ratio) => {
+  const [width, height] = String(ratio || '1:1')
+    .split(':')
+    .map((value) => Number.parseInt(value, 10));
+  if (!width || !height) return [1, 1];
+  return [width, height];
+};
+
+const computeRatioSize = (resolution, ratio) => {
+  const base = clampSize(resolution);
+  const [ratioWidth, ratioHeight] = parseRatio(ratio);
+  if (ratioWidth >= ratioHeight) {
+    return `${base}x${Math.round((base * ratioHeight) / ratioWidth)}`;
+  }
+  return `${Math.round((base * ratioWidth) / ratioHeight)}x${base}`;
+};
+
+const parseDimensions = (size) => {
+  const match = String(size || '').match(/^(\d+)x(\d+)$/);
+  if (!match) return { width: 1024, height: 1024 };
+  return {
+    width: clampSize(match[1]),
+    height: clampSize(match[2]),
+  };
+};
+
 let config = {
   ...defaultConfig,
   ...safeJsonParse(localStorage.getItem(STORAGE_KEY), {}),
@@ -134,8 +207,14 @@ let apiKey = sessionStorage.getItem(SESSION_KEY) || '';
 let abortController = null;
 let elapsedTimer = null;
 let elapsedSeconds = 0;
-let rawResponse = null;
 let currentImage = null;
+let sizeDraft = {
+  mode: config.sizeMode || (config.size === 'auto' ? 'auto' : 'ratio'),
+  resolution: config.resolution || '1024',
+  ratio: config.ratio || '1:1',
+  customWidth: config.customWidth || parseDimensions(config.size).width,
+  customHeight: config.customHeight || parseDimensions(config.size).height,
+};
 
 const getEndpoint = () => buildResponsesEndpoint(config.baseUrl);
 
@@ -146,15 +225,29 @@ const saveConfig = () => {
       baseUrl: config.baseUrl,
       model: config.model,
       size: config.size,
+      sizeMode: config.sizeMode,
+      resolution: config.resolution,
+      ratio: config.ratio,
+      customWidth: config.customWidth,
+      customHeight: config.customHeight,
       quality: config.quality,
       prompt: config.prompt,
     }),
   );
 };
 
+const setStatus = (message, type = 'ready') => {
+  els.statusText.textContent = message;
+  els.statusPill.classList.toggle('busy', type === 'busy');
+  els.statusPill.classList.toggle('error', type === 'error');
+};
+
 const setError = (message) => {
   els.errorBanner.textContent = message || '';
   els.errorBanner.classList.toggle('hidden', !message);
+  if (message) {
+    setStatus('生成失败', 'error');
+  }
 };
 
 const setLoading = (loading) => {
@@ -163,12 +256,17 @@ const setLoading = (loading) => {
   els.loadingState.classList.toggle('hidden', !loading);
   els.emptyState.classList.toggle('hidden', loading || Boolean(currentImage));
   els.generateButton.disabled = loading;
+  if (loading) {
+    setStatus('生成中', 'busy');
+  } else if (!els.errorBanner.textContent) {
+    setStatus(currentImage ? '已完成' : '就绪');
+  }
 };
 
 const setLoadingStatus = (status) => {
-  els.loadingStatus.textContent = `${status || '等待流式响应'} · ${formatElapsed(
-    elapsedSeconds,
-  )}`;
+  const label = formatStatusLabel(status || '等待流式响应');
+  els.loadingStatus.textContent = `${label} · ${formatElapsed(elapsedSeconds)}`;
+  setStatus(label, 'busy');
 };
 
 const setImage = (image) => {
@@ -178,13 +276,9 @@ const setImage = (image) => {
   els.emptyState.classList.toggle('hidden', Boolean(currentImage));
   if (currentImage) {
     els.loadingState.classList.add('hidden');
+    setStatus('已收到图片');
   }
   els.downloadButton.classList.toggle('hidden', !currentImage);
-};
-
-const setRawResponse = (value) => {
-  rawResponse = value;
-  els.copyDebugButton.classList.toggle('hidden', !rawResponse);
 };
 
 const updateEndpointLabels = () => {
@@ -199,14 +293,90 @@ const syncPresetButtons = () => {
   });
 };
 
+const getDraftSize = () => {
+  if (sizeDraft.mode === 'auto') return 'auto';
+  if (sizeDraft.mode === 'custom') {
+    return `${clampSize(sizeDraft.customWidth)}x${clampSize(sizeDraft.customHeight)}`;
+  }
+  return computeRatioSize(sizeDraft.resolution, sizeDraft.ratio);
+};
+
+const updateSizeLabels = () => {
+  const sizeLabel = formatSizeLabel(config.size);
+  els.sizeButtonText.textContent = sizeLabel;
+  els.currentSizeText.textContent = sizeLabel;
+  els.draftSizeText.textContent = formatSizeLabel(getDraftSize());
+};
+
+const syncSizeModal = () => {
+  els.sizeModeButtons.forEach((button) => {
+    button.classList.toggle('active', button.dataset.sizeMode === sizeDraft.mode);
+  });
+
+  els.sizePanels.forEach((panel) => {
+    panel.classList.toggle(
+      'hidden',
+      panel.dataset.sizePanel !== sizeDraft.mode,
+    );
+  });
+
+  els.resolutionButtons.forEach((button) => {
+    button.classList.toggle(
+      'active',
+      button.dataset.resolution === String(sizeDraft.resolution),
+    );
+  });
+
+  els.ratioButtons.forEach((button) => {
+    button.classList.toggle('active', button.dataset.ratio === sizeDraft.ratio);
+  });
+
+  els.customWidthInput.value = clampSize(sizeDraft.customWidth);
+  els.customHeightInput.value = clampSize(sizeDraft.customHeight);
+  updateSizeLabels();
+};
+
+const openSizeModal = () => {
+  const { width, height } = parseDimensions(config.size);
+  sizeDraft = {
+    mode: config.sizeMode || (config.size === 'auto' ? 'auto' : 'ratio'),
+    resolution: config.resolution || '1024',
+    ratio: config.ratio || '1:1',
+    customWidth: config.customWidth || width,
+    customHeight: config.customHeight || height,
+  };
+  syncSizeModal();
+  els.sizeModal.classList.remove('hidden');
+};
+
+const closeSizeModal = () => {
+  els.sizeModal.classList.add('hidden');
+};
+
+const applySizeDraft = () => {
+  const nextSize = getDraftSize();
+  config = {
+    ...config,
+    size: nextSize,
+    sizeMode: sizeDraft.mode,
+    resolution: String(sizeDraft.resolution),
+    ratio: sizeDraft.ratio,
+    customWidth: String(clampSize(sizeDraft.customWidth)),
+    customHeight: String(clampSize(sizeDraft.customHeight)),
+  };
+  saveConfig();
+  updateSizeLabels();
+  closeSizeModal();
+};
+
 const renderConfig = () => {
   els.baseUrlInput.value = config.baseUrl;
   els.apiKeyInput.value = apiKey;
   els.modelInput.value = config.model;
-  els.sizeSelect.value = config.size;
   els.qualitySelect.value = config.quality;
   els.promptInput.value = config.prompt;
   updateEndpointLabels();
+  updateSizeLabels();
   syncPresetButtons();
 };
 
@@ -375,7 +545,6 @@ const handleGenerate = async () => {
 
   abortController = new AbortController();
   setError('');
-  setRawResponse(null);
   setImage(null);
   setLoading(true);
   startElapsedTimer();
@@ -408,7 +577,6 @@ const handleGenerate = async () => {
 
     const contentType = response.headers.get('content-type') || '';
     let nextImages = [];
-    let nextRawResponse = null;
 
     if (contentType.includes('text/event-stream')) {
       els.loadingStatus.dataset.status = '已连接流式响应';
@@ -421,15 +589,12 @@ const handleGenerate = async () => {
         },
       });
       nextImages = streamResult.images;
-      nextRawResponse =
-        streamResult.response || { stream_events: streamResult.events };
     } else {
       els.loadingStatus.dataset.status = '等待完整响应';
       setLoadingStatus('等待完整响应');
       const text = await response.text();
       const data = text ? safeJsonParse(text, { raw: text }) : {};
       nextImages = getResponseImageItems(data);
-      nextRawResponse = data;
     }
 
     if (nextImages.length === 0) {
@@ -437,7 +602,6 @@ const handleGenerate = async () => {
     }
 
     setImage(nextImages[0]);
-    setRawResponse(nextRawResponse);
   } catch (err) {
     if (err?.name === 'AbortError') {
       setError(didTimeout ? '请求超时，图片生成超过 10 分钟未完成' : '请求已取消');
@@ -471,11 +635,6 @@ const downloadImage = () => {
   link.remove();
 };
 
-const copyDebugInfo = async () => {
-  if (!rawResponse) return;
-  await navigator.clipboard.writeText(JSON.stringify(rawResponse, null, 2));
-};
-
 els.settingsButton.addEventListener('click', () => {
   els.settingsPanel.classList.toggle('open');
 });
@@ -507,10 +666,6 @@ els.modelInput.addEventListener('input', (event) => {
   updateConfig('model', event.target.value);
 });
 
-els.sizeSelect.addEventListener('change', (event) => {
-  updateConfig('size', event.target.value);
-});
-
 els.qualitySelect.addEventListener('change', (event) => {
   updateConfig('quality', event.target.value);
 });
@@ -533,10 +688,61 @@ els.presetButtons.forEach((button) => {
   });
 });
 
+els.sizeButton.addEventListener('click', openSizeModal);
+els.closeSizeButton.addEventListener('click', closeSizeModal);
+els.cancelSizeButton.addEventListener('click', closeSizeModal);
+els.applySizeButton.addEventListener('click', applySizeDraft);
+
+els.sizeModal.addEventListener('click', (event) => {
+  if (event.target === els.sizeModal) {
+    closeSizeModal();
+  }
+});
+
+els.sizeModeButtons.forEach((button) => {
+  button.addEventListener('click', () => {
+    sizeDraft.mode = button.dataset.sizeMode;
+    syncSizeModal();
+  });
+});
+
+els.resolutionButtons.forEach((button) => {
+  button.addEventListener('click', () => {
+    sizeDraft.mode = 'ratio';
+    sizeDraft.resolution = button.dataset.resolution;
+    syncSizeModal();
+  });
+});
+
+els.ratioButtons.forEach((button) => {
+  button.addEventListener('click', () => {
+    sizeDraft.mode = 'ratio';
+    sizeDraft.ratio = button.dataset.ratio;
+    syncSizeModal();
+  });
+});
+
+els.customWidthInput.addEventListener('input', (event) => {
+  sizeDraft.mode = 'custom';
+  sizeDraft.customWidth = event.target.value;
+  updateSizeLabels();
+});
+
+els.customHeightInput.addEventListener('input', (event) => {
+  sizeDraft.mode = 'custom';
+  sizeDraft.customHeight = event.target.value;
+  updateSizeLabels();
+});
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !els.sizeModal.classList.contains('hidden')) {
+    closeSizeModal();
+  }
+});
+
 els.generateButton.addEventListener('click', handleGenerate);
 els.cancelButton.addEventListener('click', handleCancel);
 els.downloadButton.addEventListener('click', downloadImage);
-els.copyDebugButton.addEventListener('click', copyDebugInfo);
 
 renderConfig();
 if (!apiKey) {
